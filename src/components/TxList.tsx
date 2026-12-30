@@ -15,14 +15,39 @@ export function TxList({ txs }: { txs: Tx[] }) {
 
   async function removeTx(tx: Tx) {
     setDeletingId(tx.id);
-    const all = tx.installment_group && confirm('Apagar TODAS as parcelas? (Cancelar apaga só esta)');
-    if (!all && !confirm(`Apagar "${tx.description}"?`)) {
+    try {
+      let deleteAll = false;
+      if (tx.installment_group) {
+        const choice = confirm('Apagar TODAS as parcelas?\nOK = todas · Cancelar = escolher só esta');
+        if (choice) {
+          deleteAll = true;
+        } else if (!confirm(`Apagar apenas "${tx.description}"?`)) {
+          return;
+        }
+      } else if (!confirm(`Apagar "${tx.description}"?`)) {
+        return;
+      }
+
+      const query = supabase.from('transactions').delete();
+      await run(
+        deleteAll
+          ? query.eq('installment_group', tx.installment_group!)
+          : query.eq('id', tx.id),
+        'Lançamento excluído'
+      );
+    } finally {
       setDeletingId(null);
-      return;
     }
-    const query = supabase.from('transactions').delete();
-    await run(all ? query.eq('installment_group', tx.installment_group!) : query.eq('id', tx.id), 'Lançamento excluído');
-    setDeletingId(null);
+  }
+
+  async function undoTransfer(tx: Tx) {
+    if (!confirm('Desfazer este pagamento?')) return;
+    setDeletingId(tx.id);
+    try {
+      await run(supabase.from('transactions').delete().eq('id', tx.id), 'Desfeito');
+    } finally {
+      setDeletingId(null);
+    }
   }
 
   return (
@@ -35,12 +60,9 @@ export function TxList({ txs }: { txs: Tx[] }) {
           return (
             <li key={t.id} className="tx-row">
               <button
+                type="button"
                 className="tx-main"
-                onClick={() =>
-                  t.kind === 'transfer'
-                    ? confirm('Desfazer este pagamento?') && run(supabase.from('transactions').delete().eq('id', t.id), 'Desfeito')
-                    : setEditing(t)
-                }
+                onClick={() => (t.kind === 'transfer' ? undoTransfer(t) : setEditing(t))}
               >
                 <span className="ico">{t.kind === 'transfer' ? '⇄' : cat?.icon ?? '•'}</span>
                 <span className="grow">
@@ -56,7 +78,9 @@ export function TxList({ txs }: { txs: Tx[] }) {
                     {t.needs_review && <i className="warn">Revisar</i>}
                   </span>
                 </span>
-                <span className={`num ${t.kind === 'income' ? 'pos' : ''}`}>{sign} {brl(t.amount_cents)}</span>
+                <span className={`num ${t.kind === 'income' ? 'pos' : ''}`}>
+                  {sign} {brl(t.amount_cents)}
+                </span>
               </button>
               <button
                 type="button"

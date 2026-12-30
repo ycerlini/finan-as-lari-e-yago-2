@@ -17,10 +17,21 @@ export default function Mercado() {
   const [finishing, setFinishing] = useState(false);
   const [total, setTotal] = useState('');
   const [account, setAccount] = useState('');
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const live = accounts.filter((a) => !a.archived);
 
   const update = (id: string, patch: Partial<Item>) =>
     run(supabase.from('shopping_items').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id));
+
+  async function removeItem(item: Item) {
+    if (!confirm(`Apagar "${item.name}"?`)) return;
+    setDeletingId(item.id);
+    try {
+      await run(supabase.from('shopping_items').delete().eq('id', item.id), 'Item excluído');
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   async function add(raw: string) {
     const parsed = parseList(raw);
@@ -81,11 +92,21 @@ export default function Mercado() {
                   <span className="grow"><b>{i.name}</b>{i.qty && <small>{i.qty}</small>}</span>
                   <select aria-label={`Estado de ${i.name}`} value={i.status}
                     onChange={(e) => e.target.value === 'apagar'
-                      ? run(supabase.from('shopping_items').delete().eq('id', i.id))
+                      ? removeItem(i)
                       : update(i.id, { status: e.target.value as Item['status'], in_cart: false })}>
                     {STATUS.map(([k]) => <option key={k} value={k}>{{ comprar: 'Comprar', falta: 'Falta', temos: 'Temos' }[k]}</option>)}
                     <option value="apagar">Apagar</option>
                   </select>
+                  <button
+                    type="button"
+                    className="icon-btn neg"
+                    aria-label={`Excluir ${i.name}`}
+                    disabled={deletingId === i.id}
+                    onClick={() => removeItem(i)}
+                    title="Excluir"
+                  >
+                    🗑
+                  </button>
                 </li>
               ))}
             </ul>
