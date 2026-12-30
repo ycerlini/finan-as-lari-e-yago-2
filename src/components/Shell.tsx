@@ -13,7 +13,7 @@ const TABS = [
   ['/mercado', 'Mercado', 'M3 4h2l2.5 12h10L20 8H6M9 20h.01M17 20h.01'],
   ['/cartoes', 'Cartões', 'M3 6h18v12H3zM3 10h18M6 15h4'],
   ['/ajustes', 'Ajustes', 'M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4'],
-];
+] as const;
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const session = useSession();
@@ -36,15 +36,21 @@ function Frame({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const { toast } = useStore();
   const [adding, setAdding] = useState(false);
+
   return (
     <>
       <main className="page">{children}</main>
       {toast && <div className="toast" role="status">{toast}</div>}
-      {path !== '/mercado' && <button className="fab" aria-label="Novo lançamento" onClick={() => setAdding(true)}>+</button>}
+      {path !== '/mercado' && (
+        <button className="fab brand-fab" aria-label="Novo lançamento" onClick={() => setAdding(true)}>
+          +
+        </button>
+      )}
       <nav className="tabs">
         {TABS.map(([href, label, d]) => (
           <Link key={href} href={href} className={path === href ? 'on' : ''}>
-            <svg viewBox="0 0 24 24" aria-hidden><path d={d} /></svg>{label}
+            <svg viewBox="0 0 24 24" aria-hidden><path d={d} /></svg>
+            {label}
           </Link>
         ))}
       </nav>

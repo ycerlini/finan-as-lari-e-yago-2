@@ -9,7 +9,22 @@ import { QuickAdd } from './QuickAdd';
 export function TxList({ txs }: { txs: Tx[] }) {
   const { accounts, categories, who, run } = useStore();
   const [editing, setEditing] = useState<Tx>();
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
   if (!txs.length) return <p className="card muted">Nada por aqui ainda. Toque em + para lançar.</p>;
+
+  async function removeTx(tx: Tx) {
+    setDeletingId(tx.id);
+    const all = tx.installment_group && confirm('Apagar TODAS as parcelas? (Cancelar apaga só esta)');
+    if (!all && !confirm(`Apagar "${tx.description}"?`)) {
+      setDeletingId(null);
+      return;
+    }
+    const query = supabase.from('transactions').delete();
+    await run(all ? query.eq('installment_group', tx.installment_group!) : query.eq('id', tx.id), 'Lançamento excluído');
+    setDeletingId(null);
+  }
+
   return (
     <>
       <ul className="card list">
@@ -18,8 +33,15 @@ export function TxList({ txs }: { txs: Tx[] }) {
           const acc = accounts.find((a) => a.id === t.account_id);
           const sign = t.kind === 'income' ? '+' : t.kind === 'expense' ? '−' : '';
           return (
-            <li key={t.id}>
-              <button onClick={() => (t.kind === 'transfer' ? confirm('Desfazer este pagamento?') && run(deleteTx(t.id), 'Desfeito') : setEditing(t))}>
+            <li key={t.id} className="tx-row">
+              <button
+                className="tx-main"
+                onClick={() =>
+                  t.kind === 'transfer'
+                    ? confirm('Desfazer este pagamento?') && run(supabase.from('transactions').delete().eq('id', t.id), 'Desfeito')
+                    : setEditing(t)
+                }
+              >
                 <span className="ico">{t.kind === 'transfer' ? '⇄' : cat?.icon ?? '•'}</span>
                 <span className="grow">
                   <b>{t.description}</b>
@@ -36,6 +58,16 @@ export function TxList({ txs }: { txs: Tx[] }) {
                 </span>
                 <span className={`num ${t.kind === 'income' ? 'pos' : ''}`}>{sign} {brl(t.amount_cents)}</span>
               </button>
+              <button
+                type="button"
+                className="icon-btn neg"
+                aria-label={`Excluir ${t.description}`}
+                disabled={deletingId === t.id}
+                onClick={() => removeTx(t)}
+                title="Excluir"
+              >
+                🗑
+              </button>
             </li>
           );
         })}
@@ -44,5 +76,3 @@ export function TxList({ txs }: { txs: Tx[] }) {
     </>
   );
 }
-
-const deleteTx = (id: string) => supabase.from('transactions').delete().eq('id', id);

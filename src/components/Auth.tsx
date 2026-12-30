@@ -5,29 +5,83 @@ import { supabase } from '@/lib/supabase';
 export function Auth() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPass, setShowPass] = useState(false);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const [avatarBroken, setAvatarBroken] = useState(false);
 
   async function go(mode: 'in' | 'up' | 'link') {
-    setBusy(true); setMsg('');
+    setBusy(true);
+    setMsg('');
     const emailRedirectTo = window.location.origin;
     const { error } =
-      mode === 'in' ? await supabase.auth.signInWithPassword({ email, password })
-      : mode === 'up' ? await supabase.auth.signUp({ email, password, options: { emailRedirectTo } })
-      : await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo, shouldCreateUser: false } });
+      mode === 'in'
+        ? await supabase.auth.signInWithPassword({ email, password })
+        : mode === 'up'
+          ? await supabase.auth.signUp({ email, password, options: { emailRedirectTo } })
+          : await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo, shouldCreateUser: false } });
     setMsg(error ? error.message : mode === 'in' ? '' : 'Pronto. Se pedir confirmação, veja seu e-mail.');
     setBusy(false);
   }
 
   return (
-    <form className="center stack" onSubmit={(e) => { e.preventDefault(); go('in'); }}>
-      <h1>Finanças do casal</h1>
-      <input type="email" required autoComplete="email" placeholder="E-mail" value={email} onChange={(e) => setEmail(e.target.value)} />
-      <input type="password" required minLength={8} autoComplete="current-password" placeholder="Senha (mín. 8)" value={password} onChange={(e) => setPassword(e.target.value)} />
+    <form className="center stack auth-card" onSubmit={(e) => { e.preventDefault(); go('in'); }}>
+      <div className="avatar-ring">
+        {avatarBroken ? (
+          <span className="avatar-fallback" aria-hidden>Y&amp;L</span>
+        ) : (
+          <img
+            src="/casal-avatar.jpg"
+            alt="Yago e Larissa"
+            className="avatar-img"
+            onError={() => setAvatarBroken(true)}
+          />
+        )}
+      </div>
+
+      <div className="stack-xs">
+        <h1>Finanças do casal</h1>
+        <p className="muted">Seu espaço compartilhado</p>
+      </div>
+
+      <input
+        type="email"
+        required
+        autoComplete="email"
+        placeholder="E-mail"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+      />
+
+      <div className="row pass-box">
+        <input
+          type={showPass ? 'text' : 'password'}
+          required
+          minLength={8}
+          autoComplete="current-password"
+          placeholder="Senha (mín. 8)"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        <button type="button" className="link" onClick={() => setShowPass((v) => !v)}>
+          {showPass ? 'Ocultar' : 'Ver'}
+        </button>
+      </div>
+
       <button className="btn primary" disabled={busy}>Entrar</button>
-      <button type="button" className="btn" disabled={busy || !email || password.length < 8} onClick={() => go('up')}>Criar conta</button>
-      <button type="button" className="link" disabled={busy || !email} onClick={() => go('link')}>Receber link por e-mail (só no navegador)</button>
+      <button
+        type="button"
+        className="btn"
+        disabled={busy || !email || password.length < 8}
+        onClick={() => go('up')}
+      >
+        Criar conta
+      </button>
+      <button type="button" className="link" disabled={busy || !email} onClick={() => go('link')}>
+        Entrar com link por e-mail
+      </button>
       {msg && <p className="muted">{msg}</p>}
+      <small className="muted">Disponível na Tela de Início</small>
     </form>
   );
 }
@@ -41,11 +95,12 @@ export function Onboarding({ done }: { done: () => Promise<void> }) {
     const { error } = join
       ? await supabase.rpc('join_household', { p_code: code, p_display_name: name })
       : await supabase.rpc('create_household', { p_display_name: name });
-    if (error) setMsg(error.message); else await done();
+    if (error) setMsg(error.message);
+    else await done();
   }
 
   return (
-    <div className="center stack">
+    <div className="center stack auth-card">
       <h1>Seu espaço</h1>
       <input placeholder="Como você quer aparecer" maxLength={30} value={name} onChange={(e) => setName(e.target.value)} />
       <button className="btn primary" disabled={!name.trim()} onClick={() => go(false)}>Criar o espaço do casal</button>
