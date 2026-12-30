@@ -1,0 +1,48 @@
+'use client';
+import { useState } from 'react';
+import { useStore } from '@/lib/store';
+import { brl, shortDate } from '@/lib/format';
+import { supabase } from '@/lib/supabase';
+import type { Tx } from '@/lib/types';
+import { QuickAdd } from './QuickAdd';
+
+export function TxList({ txs }: { txs: Tx[] }) {
+  const { accounts, categories, who, run } = useStore();
+  const [editing, setEditing] = useState<Tx>();
+  if (!txs.length) return <p className="card muted">Nada por aqui ainda. Toque em + para lançar.</p>;
+  return (
+    <>
+      <ul className="card list">
+        {txs.map((t) => {
+          const cat = categories.find((c) => c.id === t.category_id);
+          const acc = accounts.find((a) => a.id === t.account_id);
+          const sign = t.kind === 'income' ? '+' : t.kind === 'expense' ? '−' : '';
+          return (
+            <li key={t.id}>
+              <button onClick={() => (t.kind === 'transfer' ? confirm('Desfazer este pagamento?') && run(deleteTx(t.id), 'Desfeito') : setEditing(t))}>
+                <span className="ico">{t.kind === 'transfer' ? '⇄' : cat?.icon ?? '•'}</span>
+                <span className="grow">
+                  <b>{t.description}</b>
+                  <small>
+                    {shortDate(t.occurred_on)} · {acc?.name}
+                    {t.installment_total ? ` · ${t.installment_no}/${t.installment_total}` : ''}
+                    {t.tags.map((g) => ` #${g}`).join('')}
+                  </small>
+                  <span className="badges">
+                    <i>{who(t.owner_id)}</i>
+                    {t.source === 'atalho' && <i className="accent">iPhone</i>}
+                    {t.needs_review && <i className="warn">Revisar</i>}
+                  </span>
+                </span>
+                <span className={`num ${t.kind === 'income' ? 'pos' : ''}`}>{sign} {brl(t.amount_cents)}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {editing && <QuickAdd tx={editing} onClose={() => setEditing(undefined)} />}
+    </>
+  );
+}
+
+const deleteTx = (id: string) => supabase.from('transactions').delete().eq('id', id);
